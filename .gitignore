@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+*.log
+.env
+models/
+input/
+output/
+*.ckpt
+*.safetensors
+*.onnx
+*.whl

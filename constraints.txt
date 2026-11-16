@@ -1,0 +1,11 @@
+torch==2.6.0
+torchvision==0.21.0
+torchaudio==2.6.0
+diffusers==0.33.1
+transformers==4.51.3
+huggingface-hub==0.36.2
+numpy==2.2.6
+opencv-python==5.0.0.93
+trimesh==5.2.1
+xatlas==0.0.11
+pymeshlab==2025.7.post1

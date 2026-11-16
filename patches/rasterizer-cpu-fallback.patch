@@ -1,0 +1,54 @@
+--- a/hy3dgen/texgen/differentiable_renderer/mesh_render.py
++++ b/hy3dgen/texgen/differentiable_renderer/mesh_render.py
+@@ -23,6 +23,7 @@
+ # by Tencent in accordance with TENCENT HUNYUAN COMMUNITY LICENSE AGREEMENT.
+ 
+ import cv2
++from functools import lru_cache
+ import numpy as np
+ import torch
+ import torch.nn.functional as F
+@@ -127,6 +128,24 @@
+     return result
+ 
+ 
++@lru_cache(maxsize=None)
++def supports_cuda_rasterizer(device):
++    import custom_rasterizer
++    triangle = torch.tensor(
++        [[[-.8, -.8, 0., 1.], [.8, -.8, 0., 1.], [0., .8, 0., 1.]]],
++        dtype=torch.float32, device=device,
++    )
++    face = torch.tensor([[0, 1, 2]], dtype=torch.int32, device=device)
++    try:
++        indices, _ = custom_rasterizer.rasterize(triangle, face, (32, 32))
++        if torch.any(indices > 0).item():
++            return True
++    except RuntimeError as exc:
++        print(f"DayZ Texture: CUDA rasterizer probe failed: {exc}")
++    print("DayZ Texture: using the rasterizer's native CPU path; diffusion still runs on GPU.")
++    return False
++
++
+ class MeshRender():
+     def __init__(
+         self,
+@@ -181,7 +200,12 @@
+             rast_out_db = None
+             if pos.dim() == 2:
+                 pos = pos.unsqueeze(0)
+-            findices, barycentric = self.raster.rasterize(pos, tri, resolution)
++            if pos.is_cuda and not supports_cuda_rasterizer(str(pos.device)):
++                findices, barycentric = self.raster.rasterize(pos.cpu().contiguous(), tri.cpu().contiguous(), resolution)
++                findices = findices.to(pos.device)
++                barycentric = barycentric.to(pos.device)
++            else:
++                findices, barycentric = self.raster.rasterize(pos.contiguous(), tri.contiguous(), resolution)
+             rast_out = torch.cat((barycentric, findices.unsqueeze(-1)), dim=-1)
+             rast_out = rast_out.unsqueeze(0)
+         else:
+@@ -840,3 +864,4 @@
+             cv2.INPAINT_NS)
+ 
+         return texture_np
++
