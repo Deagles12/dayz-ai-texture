@@ -1,5 +1,22 @@
 # DayZ AI Texture
 
+**Local reference-image-to-UV texturing for existing GLB and OBJ meshes using ComfyUI.**
+
+Generate six views with Hunyuan3D-Paint, bake a Base Color texture into the mesh UVs, and export a textured GLB, PNG atlas and four-view preview. This workflow is not restricted to DayZ models. It textures existing geometry; it does not generate new geometry or a complete PBR material set.
+
+## English quick start
+
+1. Set up an isolated ComfyUI v0.3.40 environment with Python 3.12, PyTorch 2.6.0+cu126 and the pinned Hunyuan3D wrapper described below.
+2. Apply the rasterizer compatibility patch and install the included `DayZTexture` custom nodes.
+3. Obtain model weights from their official upstream sources and import `DayZ_AI_Texture_Workflow.json`.
+4. Select your own GLB/OBJ mesh and reference image, then queue the workflow. Outputs are written under `ComfyUI/output/DayZ AI Texture/`.
+
+**Measured example:** one end-to-end run on an RTX 3060 12 GB took 75 seconds with a 1024×1024 Base Color atlas and a 370,732-triangle mesh. This is a single recorded test, not a general performance guarantee. CUDA rasterization fell back to CPU while diffusion ran on GPU.
+
+Dependencies, upstream model weights and patches retain their respective licenses. Use only meshes and images you are authorized to process and redistribute. Review the upstream Tencent Hunyuan license before redistribution or commercial use.
+
+## Детальна інструкція українською
+
 Локальний workflow ComfyUI для текстурування наявного GLB або OBJ за референсом PNG/JPG. Hunyuan3D-Paint створює шість ракурсів, а вузли kijai запікають їх в UV. На виході є GLB, окрема Base Color PNG та прев’ю спереду, ззаду, збоку і зверху.
 
 ![MetaVitamin Catalyst з чотирьох ракурсів](examples/MetaVitamin_Catalyst/Views.png)
