@@ -9,6 +9,18 @@ import torch
 import trimesh
 import xatlas
 
+from .bake import TextureBake
+
+
+def input_path(name, extensions=(".glb", ".obj")):
+    root = Path(folder_paths.get_input_directory()).resolve()
+    if ":" in name or Path(name).is_absolute() or ".." in Path(name).parts:
+        raise ValueError("Use a relative file within ComfyUI/input.")
+    path = (root / name).resolve()
+    if not path.is_relative_to(root) or path.suffix.lower() not in extensions or not path.is_file():
+        raise ValueError("Missing or unsupported ComfyUI input file.")
+    return path
+
 
 class TextureMeshInput:
     @classmethod
@@ -27,9 +39,10 @@ class TextureMeshInput:
 
     @classmethod
     def IS_CHANGED(cls, mesh):
-        return Path(folder_paths.get_annotated_filepath(mesh)).stat().st_mtime_ns
+        return input_path(mesh).stat().st_mtime_ns
 
     def select(self, mesh):
+        input_path(mesh)
         return (mesh,)
 
 
@@ -46,11 +59,18 @@ class TextureMeshPrepare:
     CATEGORY = "DayZ/Texture"
 
     def prepare(self, mesh_file, uv):
-        mesh = trimesh.load(folder_paths.get_annotated_filepath(mesh_file), force="mesh", process=False)
+        path = input_path(mesh_file)
+        # A stream with an empty resolver cannot look up arbitrary companion files.
+        with path.open("rb") as stream:
+            mesh = trimesh.load(stream, file_type=path.suffix[1:].lower(), resolver={},
+                                force="mesh", process=False, skip_materials=path.suffix.lower() == ".obj")
         if (not len(mesh.faces) or not np.isfinite(mesh.vertices).all()
                 or not np.isfinite(mesh.face_normals).all() or max(mesh.extents) <= 0):
             raise ValueError("Mesh has no usable triangular geometry.")
-        invalid = int(np.count_nonzero(~mesh.nondegenerate_faces()))
+        valid = mesh.nondegenerate_faces()
+        if not valid.any():
+            raise ValueError("Mesh has no nondegenerate faces.")
+        invalid = int(np.count_nonzero(~valid))
         if invalid:
             print(f"DayZ Texture: {invalid} degenerate triangles detected. Source topology retained.")
         if not mesh.is_winding_consistent:
@@ -61,7 +81,7 @@ class TextureMeshPrepare:
                 tri = coords[mesh.faces]
                 ab, ac = tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
                 uv_area = ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0]
-                if np.all(np.abs(uv_area[mesh.nondegenerate_faces()]) > 1e-12):
+                if np.all(np.abs(uv_area[valid]) > 1e-12):
                     return (mesh,)
         print(f"DayZ Texture: generating UVs for {len(mesh.faces):,} triangles.")
         atlas = xatlas.Atlas()
@@ -162,13 +182,13 @@ class TextureUVLabel:
     @classmethod
     def IS_CHANGED(cls, label_png, **kwargs):
         if label_png.strip():
-            return Path(folder_paths.get_annotated_filepath(label_png.strip())).stat().st_mtime_ns
+            return input_path(label_png.strip(), (".png",)).stat().st_mtime_ns
         return ""
 
     def apply(self, texture, label_png):
         if not label_png.strip():
             return (texture,)
-        path = folder_paths.get_annotated_filepath(label_png.strip())
+        path = input_path(label_png.strip(), (".png",))
         with Image.open(path) as source:
             if source.format != "PNG" or ("A" not in source.getbands() and "transparency" not in source.info):
                 raise ValueError("Label must be a transparent PNG aligned to the UV atlas.")
@@ -200,7 +220,7 @@ class TextureExport:
         return []
 
     def save(self, mesh_file, mode, mesh=None, renderer=None):
-        source = Path(folder_paths.get_annotated_filepath(mesh_file))
+        source = input_path(mesh_file)
         root = Path(folder_paths.get_output_directory()) / "DayZ AI Texture" / source.stem
         root.mkdir(parents=True, exist_ok=True)
         counter = 1
@@ -250,6 +270,7 @@ class TextureExport:
 WEB_DIRECTORY = "./web"
 
 NODE_CLASS_MAPPINGS = {
+    "DayZTextureBake": TextureBake,
     "DayZTextureMeshInput": TextureMeshInput,
     "DayZTextureMeshPrepare": TextureMeshPrepare,
     "DayZTextureReference": TextureReference,
@@ -257,6 +278,7 @@ NODE_CLASS_MAPPINGS = {
     "DayZTextureExport": TextureExport,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "DayZTextureBake": "Stream Multi-View UV Bake",
     "DayZTextureMeshInput": "Select GLB / OBJ",
     "DayZTextureMeshPrepare": "Validate Mesh and Prepare UV",
     "DayZTextureReference": "Prepare Reference Background",

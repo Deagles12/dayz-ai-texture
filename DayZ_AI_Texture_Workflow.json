@@ -32,7 +32,7 @@
         "Node name for S&R": "DayZTextureMeshInput"
       },
       "widgets_values": [
-        "MetaVitamin_Catalyst.glb"
+        "sample.glb"
       ]
     },
     {
@@ -71,7 +71,7 @@
         "Node name for S&R": "LoadImage"
       },
       "widgets_values": [
-        "MV_Catalyst.jpg",
+        "sample.png",
         "image"
       ]
     },
@@ -370,7 +370,7 @@
     },
     {
       "id": 92,
-      "type": "Hy3DBakeFromMultiview",
+      "type": "DayZTextureBake",
       "title": "Bake six predicted views to UV",
       "pos": [
         1070,
@@ -424,7 +424,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "Hy3DBakeFromMultiview"
+        "Node name for S&R": "DayZTextureBake"
       },
       "widgets_values": []
     },
